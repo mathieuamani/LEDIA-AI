@@ -68,6 +68,11 @@ Tout se règle dans `config.py`, section par section :
   `http://127.0.0.1:8420` dans ton navigateur.
 - **Sauvegardes** : `BACKUP_DIR`, `BACKUP_INTERVAL_SECONDS`,
   `BACKUP_MAX_A_GARDER`.
+- **Miroir Firestore (optionnel)** : `FIRESTORE_ENABLED`. SQLite reste la
+  seule base requise ; si tu places une clé de compte de service Firebase
+  dans `firebase_service_account.json` (racine du projet, jamais commité),
+  chaque écriture locale est aussi recopiée vers Firestore en arrière-plan
+  (voir section dédiée ci-dessous).
 
 ## Voix naturelle (Piper)
 
@@ -208,6 +213,34 @@ réponde librement à n'importe quelle question, comme un vrai compagnon :
 Tout continue de tourner en local, sans API, sans connexion internet après
 le téléchargement du modèle.
 
+## Miroir Firestore (optionnel)
+
+Kenzo reste 100% fonctionnel hors-ligne avec sa seule base SQLite
+(`data/memoire.db`). Si tu veux en plus consulter ou synchroniser tes
+données (utilisateurs, faits, rappels, tâches, notes, réunions) depuis
+ailleurs (téléphone, tableau de bord distant), tu peux activer un miroir
+Firestore :
+
+1. Crée la base Firestore (une seule fois) dans la
+   [console Firebase](https://console.firebase.google.com/) de ton projet
+   (`ledia-ai`) : **Build > Firestore Database > Créer une base de
+   données** (mode production, choisis la région la plus proche).
+2. Récupère une clé de compte de service : **Paramètres du projet >
+   Comptes de service > Générer une nouvelle clé privée**. Ça télécharge
+   un fichier `.json`.
+3. Place ce fichier à la racine du projet sous le nom
+   `firebase_service_account.json` (déjà dans `.gitignore` — ne le commite
+   jamais, il donne un accès complet à ta base).
+4. `pip install -r requirements.txt` (installe `firebase-admin`).
+5. Lance l'assistant normalement. Tant que le fichier de clé est présent
+   et `FIRESTORE_ENABLED = True` (par défaut dans `config.py`), chaque
+   écriture locale est recopiée vers Firestore dans un thread séparé,
+   sans jamais bloquer ni faire planter l'assistant si Firestore est
+   injoignable.
+
+Sans le fichier de clé, `firestore_sync.py` devient un no-op silencieux :
+rien ne change pour toi si tu ne veux pas de cloud.
+
 ## Entraîner / améliorer toi-même
 
 - **Réentraîner la reconnaissance vocale** : ré-enrôle simplement une
@@ -227,6 +260,7 @@ le téléchargement du modèle.
 petit_frere_ia/
 ├── config.py       -> tous les réglages (à personnaliser en premier)
 ├── db.py           -> mémoire persistante (SQLite) : utilisateurs, faits, rappels, historique
+├── firestore_sync.py -> miroir optionnel de la mémoire vers Firebase Firestore
 ├── speaker_id.py   -> reconnaissance de locuteur (empreinte vocale)
 ├── audio_io.py      -> capture micro + détection d'activité vocale (VAD)
 ├── stt.py          -> transcription voix -> texte (faster-whisper)

@@ -10,6 +10,7 @@ requests>=2.31
 beautifulsoup4>=4.12
 flask>=3.0
 paho-mqtt>=1.6,<2.0
+firebase-admin>=6.5,<7.0
 
 # Optionnel : pour brancher un LLM local (cf. config.py LOCAL_LLM_MODEL_PATH)
 # llama-cpp-python==0.2.90

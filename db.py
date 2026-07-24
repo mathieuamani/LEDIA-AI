@@ -15,6 +15,7 @@ import threading
 import numpy as np
 
 import config
+import firestore_sync
 
 
 _lock = threading.Lock()
@@ -116,17 +117,19 @@ def init_db():
 # Utilisateurs / empreintes vocales
 # ------------------------------------------------------------------
 def add_user(name: str, embedding: np.ndarray) -> int:
+    created_at = time.time()
     with _lock:
         conn = get_connection()
         cur = conn.cursor()
         cur.execute(
             "INSERT INTO users (name, embedding, created_at) VALUES (?, ?, ?)",
-            (name, json.dumps(embedding.tolist()), time.time()),
+            (name, json.dumps(embedding.tolist()), created_at),
         )
         conn.commit()
         user_id = cur.lastrowid
         conn.close()
-        return user_id
+    firestore_sync.sync_user(user_id, name, created_at)
+    return user_id
 
 
 def get_all_users():
@@ -160,15 +163,19 @@ def get_user_by_id(user_id: int):
 # Faits retenus ("retiens que...")
 # ------------------------------------------------------------------
 def add_fact(user_id, cle: str, valeur: str):
+    cle = cle.strip().lower()
+    valeur = valeur.strip()
+    created_at = time.time()
     with _lock:
         conn = get_connection()
         cur = conn.cursor()
         cur.execute(
             "INSERT INTO facts (user_id, cle, valeur, created_at) VALUES (?, ?, ?, ?)",
-            (user_id, cle.strip().lower(), valeur.strip(), time.time()),
+            (user_id, cle, valeur, created_at),
         )
         conn.commit()
         conn.close()
+    firestore_sync.sync_fact(user_id, cle, valeur, created_at)
 
 
 def get_fact(user_id, cle: str):
@@ -241,7 +248,9 @@ def add_reminder(user_id, texte: str, due_timestamp: float, recurring_seconds: i
             (user_id, texte, due_timestamp, recurring_seconds),
         )
         conn.commit()
+        reminder_id = cur.lastrowid
         conn.close()
+    firestore_sync.sync_reminder(reminder_id, user_id, texte, due_timestamp, recurring_seconds)
 
 
 def get_due_reminders(now_ts: float):
@@ -262,14 +271,19 @@ def mark_reminder_done_or_reschedule(reminder_id, recurring_seconds, due_timesta
         conn = get_connection()
         cur = conn.cursor()
         if recurring_seconds and recurring_seconds > 0:
+            nouvelle_echeance = due_timestamp + recurring_seconds
             cur.execute(
                 "UPDATE reminders SET due_timestamp = ? WHERE id = ?",
-                (due_timestamp + recurring_seconds, reminder_id),
+                (nouvelle_echeance, reminder_id),
             )
+            done = 0
         else:
+            nouvelle_echeance = due_timestamp
             cur.execute("UPDATE reminders SET done = 1 WHERE id = ?", (reminder_id,))
+            done = 1
         conn.commit()
         conn.close()
+    firestore_sync.sync_reminder_status(reminder_id, nouvelle_echeance, done)
 
 
 def list_reminders(user_id):
@@ -324,15 +338,18 @@ def count_embedding_samples(user_id: int) -> int:
 # Tâches / listes (courses, à faire...)
 # ------------------------------------------------------------------
 def add_tache(user_id, texte: str, liste: str = "courses"):
+    created_at = time.time()
     with _lock:
         conn = get_connection()
         cur = conn.cursor()
         cur.execute(
             "INSERT INTO taches (user_id, liste, texte, fait, created_at) VALUES (?, ?, ?, 0, ?)",
-            (user_id, liste, texte, time.time()),
+            (user_id, liste, texte, created_at),
         )
         conn.commit()
+        tache_id = cur.lastrowid
         conn.close()
+    firestore_sync.sync_tache(tache_id, user_id, liste, texte, created_at)
 
 
 def list_taches(user_id, liste: str = "courses", inclure_faites: bool = False):
@@ -361,6 +378,7 @@ def marquer_tache_faite(tache_id: int):
         cur.execute("UPDATE taches SET fait = 1 WHERE id = ?", (tache_id,))
         conn.commit()
         conn.close()
+    firestore_sync.sync_tache_faite(tache_id)
 
 
 def vider_liste(user_id, liste: str = "courses"):
@@ -370,21 +388,25 @@ def vider_liste(user_id, liste: str = "courses"):
         cur.execute("DELETE FROM taches WHERE user_id = ? AND liste = ?", (user_id, liste))
         conn.commit()
         conn.close()
+    firestore_sync.sync_liste_videe(user_id, liste)
 
 
 # ------------------------------------------------------------------
 # Notes vocales longues
 # ------------------------------------------------------------------
 def add_note(user_id, contenu: str):
+    created_at = time.time()
     with _lock:
         conn = get_connection()
         cur = conn.cursor()
         cur.execute(
             "INSERT INTO notes (user_id, contenu, created_at) VALUES (?, ?, ?)",
-            (user_id, contenu, time.time()),
+            (user_id, contenu, created_at),
         )
         conn.commit()
+        note_id = cur.lastrowid
         conn.close()
+    firestore_sync.sync_note(note_id, user_id, contenu, created_at)
 
 
 def list_notes(user_id, limit=20):
@@ -404,17 +426,19 @@ def list_notes(user_id, limit=20):
 # Réunions (transcription + résumé)
 # ------------------------------------------------------------------
 def add_reunion(user_id, transcription: str, resume: str):
+    created_at = time.time()
     with _lock:
         conn = get_connection()
         cur = conn.cursor()
         cur.execute(
             "INSERT INTO reunions (user_id, transcription, resume, created_at) VALUES (?, ?, ?, ?)",
-            (user_id, transcription, resume, time.time()),
+            (user_id, transcription, resume, created_at),
         )
         conn.commit()
         reunion_id = cur.lastrowid
         conn.close()
-        return reunion_id
+    firestore_sync.sync_reunion(reunion_id, user_id, transcription, resume, created_at)
+    return reunion_id
 
 
 def get_derniere_reunion(user_id):

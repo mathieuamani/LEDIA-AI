@@ -210,3 +210,22 @@ BACKUP_DIR = os.path.join(DATA_DIR, "sauvegardes")
 BACKUP_INTERVAL_SECONDS = 6 * 3600  # toutes les 6 heures
 BACKUP_MAX_A_GARDER = 20  # ne garde que les N sauvegardes les plus récentes
 
+# ----------------------------------------------------------------------
+# Firestore (miroir cloud optionnel de la mémoire locale)
+# ----------------------------------------------------------------------
+# SQLite (data/memoire.db) reste la seule base requise pour que l'assistant
+# fonctionne, y compris hors-ligne. Si tu places un fichier de clé de
+# compte de service Firebase à FIRESTORE_SERVICE_ACCOUNT_PATH, chaque
+# écriture locale (utilisateurs, faits, rappels, tâches, notes, réunions)
+# est aussi recopiée vers Firestore en arrière-plan (best-effort, ne
+# bloque jamais et ne fait jamais planter l'assistant si Firestore est
+# injoignable ou mal configuré).
+#
+# Récupérer la clé : Console Firebase -> Paramètres du projet -> Comptes
+# de service -> Générer une nouvelle clé privée. Place le fichier .json
+# téléchargé à la racine du projet sous le nom ci-dessous (déjà ignoré par
+# Git, ne jamais committer ce fichier).
+FIRESTORE_ENABLED = True
+FIRESTORE_SERVICE_ACCOUNT_PATH = os.path.join(BASE_DIR, "firebase_service_account.json")
+FIREBASE_PROJECT_ID = "ledia-ai"
+
