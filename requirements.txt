@@ -1,0 +1,15 @@
+faster-whisper==1.0.3
+resemblyzer==0.1.4
+sounddevice==0.4.7
+webrtcvad==2.0.10
+pyttsx3==2.90
+piper-tts==1.2.0
+dateparser==1.2.0
+numpy>=1.24,<2.0
+requests>=2.31
+beautifulsoup4>=4.12
+flask>=3.0
+paho-mqtt>=1.6,<2.0
+
+# Optionnel : pour brancher un LLM local (cf. config.py LOCAL_LLM_MODEL_PATH)
+# llama-cpp-python==0.2.90
